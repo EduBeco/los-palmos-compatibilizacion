@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/logo.png">
+    <title>dem studio | Observaciones - Edificio Mixto Los Palmos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS para leer y exportar Excel (.xlsx / .xls / .csv) directamente -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dem: {
+                            primary: '#3cb2a3',   // Color Principal
+                            deep: '#2d6d82',      // Color Secundario Profundo
+                            base: '#F5ECD9',      // Color Secundario Base
+                            white: '#fffef5',     // Blanco cálido (nunca blanco puro)
+                            black: '#081919',     // Negro profundo (nunca negro puro)
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #fffef5;
+            color: #081919;
+        }
+        /* Scrollbar sutil acorde a la marca */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #F5ECD9; }
+        ::-webkit-scrollbar-thumb { background: #2d6d82; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3cb2a3; }
+
+        /* Celdas editables limpias */
+        .editable-cell {
+            outline: none;
+            transition: background-color 0.15s ease;
+        }
+        .editable-cell:focus {
+            background-color: rgba(60, 178, 163, 0.08);
+            border-radius: 6px;
+        }
+        .editable-cell:empty:before {
+            content: attr(data-placeholder);
+            color: rgba(8, 25, 25, 0.35);
+            font-style: italic;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: #fffef5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="bg-dem-white text-dem-black font-sans antialiased selection:bg-dem-primary selection:text-dem-white">
+
+    <!-- Notificación discreta -->
+    <div id="toast-box" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Encabezado Compacto con Identidad DEM STUDIO -->
+    <header class="bg-dem-black text-dem-white border-b-4 border-dem-primary">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Logotipo Tipográfico DEM STUDIO + Proyecto -->
+                <div class="flex items-center gap-4">
+                    <!-- Logo estilo Manual de Marca "dem studio" -->
+                    <div class="select-none leading-none font-bold tracking-tighter text-dem-primary border-r border-dem-deep/60 pr-4">
+                        <div class="text-xl">de</div>
+                        <div class="text-xl -mt-1.5 flex items-baseline">
+                            <span>m</span>
+                            <span class="text-[9px] font-normal tracking-normal text-dem-base ml-0.5">studio</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[11px] font-mono text-dem-primary">REV02_261210</span>
+                        </div>
+                        <h1 class="text-lg sm:text-xl font-bold text-dem-white mt-0.5">
+                            Edificio Mixto Los Palmos
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Datos del Membrete -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs text-dem-base/90 border-t lg:border-t-0 pt-3 lg:pt-0 border-dem-deep/40">
+                    <div>
+                        <span class="text-dem-primary font-semibold">Administrado:</span> Celia Cuadros Pino
+                    </div>
+                    <div>
+                        <span class="text-dem-primary font-semibold">Equipo:</span> Alejandro Román Cuba / Eduardo Becerril Cotera
+                    </div>
+                    <div class="sm:col-span-2 text-[11px] text-dem-base/75">
+                        <span class="text-dem-primary font-semibold">Dirección:</span> Centro Poblado Rural Las Higueras, Mz. C, Sub Lote 1A-A, Puente Piedra, Lima
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal: Barra de Herramientas + Tabla Única -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+
+        <!-- Barra de Herramientas (solo lectura) -->
+        <section class="bg-dem-base/60 border border-dem-base rounded-xl p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 no-print">
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="text" id="search-input" oninput="renderTable()" placeholder="Buscar N° o texto..." class="px-3 py-1.5 text-xs bg-dem-white border border-dem-deep/30 rounded-lg focus:outline-none focus:border-dem-primary w-full sm:w-56">
+                <select id="status-filter" onchange="renderTable()" class="px-2.5 py-1.5 text-xs bg-dem-white border border-dem-deep/30 rounded-lg focus:outline-none focus:border-dem-primary font-medium">
+                    <option value="ALL">Todos los estados</option>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Subsanado">Subsanado</option>
+                </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="REV02_EBC.xlsx" download class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-dem-deep hover:bg-dem-deep/90 text-dem-white transition">Descargar Excel</a>
+                <button onclick="window.print()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-dem-white hover:bg-dem-base text-dem-black border border-dem-deep/30 cursor-pointer transition">Imprimir / PDF</button>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1 text-dem-black/80">
+            <div class="flex items-center gap-4">
+                <span>Total: <strong id="count-total" class="text-dem-black">0</strong></span>
+                <span>Pendientes: <strong id="count-pendiente" class="text-dem-deep">0</strong></span>
+                <span>Subsanadas: <strong id="count-subsanado" class="text-dem-primary">0</strong></span>
+            </div>
+            <span id="load-status" class="text-[11px] text-dem-black/50">Cargando observaciones…</span>
+        </div>
+
+        <section class="bg-dem-white border border-dem-deep/25 rounded-xl overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-dem-deep text-dem-white text-xs uppercase tracking-wider">
+                            <th class="py-3 px-4 font-semibold w-20 text-center border-r border-dem-white/10">N° Obs.</th>
+                            <th class="py-3 px-4 font-semibold min-w-[260px] border-r border-dem-white/10">Observación</th>
+                            <th class="py-3 px-4 font-semibold w-44 text-center border-r border-dem-white/10">Imagen</th>
+                            <th class="py-3 px-4 font-semibold min-w-[140px] border-r border-dem-white/10">Ubicación</th>
+                            <th class="py-3 px-4 font-semibold w-32 text-center">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-dem-base text-xs"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="text-[11px] text-dem-black/50 px-1 pt-2 flex flex-wrap justify-between gap-2">
+            <span>dem studio · Revisión de estructuras REV02_261210</span>
+            <span id="footer-meta"></span>
+        </footer>
+    </main>
+
+    <!-- Visor Modal de Imagen (Lightbox simple con Zoom) -->
+    <div id="image-modal" class="fixed inset-0 z-50 hidden bg-dem-black/90 flex flex-col" onclick="if(event.target===this) closeImageModal()">
+        <div class="px-5 py-3 bg-dem-black border-b border-dem-deep/40 flex items-center justify-between text-dem-white">
+            <div class="flex items-center gap-3">
+                <span id="modal-obs-num" class="px-2.5 py-0.5 text-xs font-mono font-bold bg-dem-primary text-dem-black rounded">OBS 02</span>
+                <span id="modal-obs-text" class="text-xs text-dem-base truncate max-w-xl"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleModalZoom()" id="modal-zoom-btn" class="px-3 py-1.5 text-xs font-semibold bg-dem-deep text-dem-white rounded-lg hover:bg-dem-primary hover:text-dem-black transition cursor-pointer">
+                    Zoom +
+                </button>
+                <button onclick="closeImageModal()" class="px-3 py-1.5 text-xs font-semibold bg-dem-base/15 text-dem-white rounded-lg hover:bg-dem-base/25 cursor-pointer">
+                    Cerrar ✕
+                </button>
+            </div>
+        </div>
+        <div class="flex-1 overflow-auto flex items-center justify-center p-4" onclick="if(event.target===this) closeImageModal()">
+            <img id="modal-img" src="" alt="Observación" class="max-h-full max-w-full object-contain rounded transition-transform duration-200 origin-center">
+        </div>
+    </div>
+
+    <script>
+        // Visor público: lee REV02_EBC.xlsx y las imágenes img/NN.png de la misma carpeta.
+        const EXCEL_FILE = 'REV02_EBC.xlsx';
+        const IMG_DIR = 'img/';
+        const IMG_EXTS = ['png', 'jpg', 'jpeg'];
+        let rows = [];
+        let modalZoomed = false;
+
+        function pad(n) { const m = String(n ?? '').match(/\d+/); return m ? String(parseInt(m[0], 10)).padStart(2, '0') : String(n ?? '').trim(); }
+
+        function findCol(header, names) {
+            const h = header.map(x => String(x).toLowerCase().trim());
+            for (const n of names) { const i = h.findIndex(x => x.startsWith(n)); if (i >= 0) return i; }
+            return -1;
+        }
+
+        function tryImage(num) {
+            return new Promise(resolve => {
+                let k = 0;
+                const next = () => {
+                    if (k >= IMG_EXTS.length) return resolve(null);
+                    const url = IMG_DIR + num + '.' + IMG_EXTS[k++];
+                    const im = new Image();
+                    im.onload = () => resolve(url);
+                    im.onerror = next;
+                    im.src = url;
+                };
+                next();
+            });
+        }
+
+        async function loadData() {
+            const status = document.getElementById('load-status');
+            try {
+                const res = await fetch(EXCEL_FILE, { cache: 'no-cache' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const wb = XLSX.read(new Uint8Array(await res.arrayBuffer()), { type: 'array' });
+                const sheet = wb.Sheets[wb.SheetNames[0]];
+                const raw = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })
+                    .filter(r => r.some(c => String(c).trim() !== ''));
+                const header = raw[0] || [];
+                const cNum = Math.max(0, findCol(header, ['num', 'n°', 'item']));
+                const cDesc = findCol(header, ['descrip', 'observ']);
+                const cRef = findCol(header, ['refer', 'ubic']);
+                const cEst = findCol(header, ['estado', 'status']);
+
+                rows = raw.slice(1).map((c, i) => {
+                    const est = cEst >= 0 ? String(c[cEst]).toLowerCase() : '';
+                    return {
+                        id: 'row-' + i,
+                        numero: pad(c[cNum]) || pad(i + 1),
+                        observacion: cDesc >= 0 ? String(c[cDesc]).trim() : '',
+                        subsanacion: cRef >= 0 ? String(c[cRef]).trim() : '',
+                        estado: (est.includes('subsanad') || est.includes('levantad') || est === 'ok') ? 'Subsanado' : 'Pendiente',
+                        imagen: null
+                    };
+                });
+                renderTable();
+
+                await Promise.all(rows.map(async r => { r.imagen = await tryImage(r.numero); }));
+                renderTable();
+                status.textContent = 'Haz clic en una imagen para ampliarla';
+                document.getElementById('footer-meta').textContent = 'Hoja: ' + wb.SheetNames[0];
+            } catch (err) {
+                console.error(err);
+                status.textContent = 'No se pudo cargar ' + EXCEL_FILE + ' (ábrelo desde la web publicada, no como archivo local).';
+                status.className = 'text-[11px] text-red-600';
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', loadData);
+
+        function renderTable() {
+            const q = document.getElementById('search-input').value.toLowerCase().trim();
+            const sf = document.getElementById('status-filter').value;
+            const filtered = rows.filter(r =>
+                (!q || r.numero.includes(q) || r.observacion.toLowerCase().includes(q) || r.subsanacion.toLowerCase().includes(q)) &&
+                (sf === 'ALL' || r.estado === sf));
+
+            document.getElementById('table-body').innerHTML = filtered.map(row => {
+                const badge = row.estado === 'Subsanado'
+                    ? 'bg-dem-primary/20 text-dem-black border-dem-primary'
+                    : 'bg-dem-base text-dem-deep border-dem-deep/30';
+                return `
+                <tr class="hover:bg-dem-base/35 transition align-top">
+                    <td class="py-3 px-3 text-center font-mono font-bold text-dem-deep border-r border-dem-base">${escapeHTML(row.numero)}</td>
+                    <td class="py-3 px-4 border-r border-dem-base leading-relaxed whitespace-pre-wrap">${escapeHTML(row.observacion)}</td>
+                    <td class="py-2.5 px-3 text-center border-r border-dem-base align-middle">
+                        ${row.imagen ? `<img src="${row.imagen}" alt="Obs ${escapeHTML(row.numero)}" loading="lazy" onclick="openImageModal('${row.id}')" class="w-32 h-20 object-cover rounded-lg border border-dem-deep/30 cursor-pointer hover:border-dem-primary transition mx-auto" title="Clic para ampliar">` : `<span class="text-dem-black/30">—</span>`}
+                    </td>
+                    <td class="py-3 px-4 border-r border-dem-base font-mono text-[11px] text-dem-deep">${escapeHTML(row.subsanacion)}</td>
+                    <td class="py-3 px-3 text-center align-middle">
+                        <span class="inline-block px-2.5 py-1 text-[11px] rounded-lg border font-semibold ${badge}">${row.estado}</span>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            const sub = rows.filter(r => r.estado === 'Subsanado').length;
+            document.getElementById('count-total').textContent = rows.length;
+            document.getElementById('count-pendiente').textContent = rows.length - sub;
+            document.getElementById('count-subsanado').textContent = sub;
+        }
+
+        function openImageModal(id) {
+            const row = rows.find(r => r.id === id);
+            if (!row || !row.imagen) return;
+            modalZoomed = false;
+            const img = document.getElementById('modal-img');
+            img.src = row.imagen;
+            img.style.transform = 'scale(1)';
+            document.getElementById('modal-zoom-btn').textContent = 'Zoom +';
+            document.getElementById('modal-obs-num').textContent = `OBS ${row.numero}`;
+            document.getElementById('modal-obs-text').textContent = row.observacion;
+            document.getElementById('image-modal').classList.remove('hidden');
+        }
+        function closeImageModal() { document.getElementById('image-modal').classList.add('hidden'); }
+        function toggleModalZoom() {
+            const img = document.getElementById('modal-img');
+            modalZoomed = !modalZoomed;
+            img.style.transform = modalZoomed ? 'scale(1.65)' : 'scale(1)';
+            document.getElementById('modal-zoom-btn').textContent = modalZoomed ? 'Zoom -' : 'Zoom +';
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImageModal(); });
+
+        function escapeHTML(s) {
+            if (!s) return '';
+            return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+    </script>
+</body>
+</html>
